@@ -1,4 +1,4 @@
-# 023 Alerting on Money, Not Only on Errors
+# 023 Alerting on Money as Well as Errors
 
 ## Context
 

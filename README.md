@@ -840,7 +840,7 @@ Intentional omissions, and what a production deployment would add:
 - merchant webhook URLs are checked before sending, but the HTTP client resolves the name again (DNS rebinding);
   production sends through an egress proxy that enforces the same rule, and keeps signing secrets encrypted
 
-The full list for the settlement and risk work is in [Settlement certainty: honest limits](docs/settlement-certainty.md#6-honest-limits).
+The full list for the settlement and risk work is in [Settlement certainty: limits](docs/settlement-certainty.md#6-limits).
 
 ---
 
@@ -858,8 +858,6 @@ The full list for the settlement and risk work is in [Settlement certainty: hone
 8. `RiskPolicy` and `RiskService`: the decision, the hold and the evidence
 9. `MoneyInvariantService` and `MoneyInvariantPropertyTest`: the rules and the random histories that test them
 10. `OutboxTest`, `ThreeWayReconciliationTest`, `DeviceRiskFlowTest`, `LegacyDataMigrationTest`
-
-The core idea: a small backend that stays correct when the world around it misbehaves, and can prove it.
 
 ---
 
