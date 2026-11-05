@@ -43,7 +43,6 @@ public class AuditService {
                 actor, reason, metadata, RequestId.current()));
     }
 
-    /** Records a payment lifecycle transition. */
     @Transactional
     public void recordStateChange(UUID paymentIntentId,
                                   Enum<?> previousState,

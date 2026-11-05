@@ -25,9 +25,8 @@ import java.util.TreeMap;
  * <ul>
  *   <li><b>Business requests</b> (payment and refund creation) are fingerprinted from their fields, not
  *       their bytes: {@code 50000} and {@code 50000.00} are the same amount. Fields are sorted by name and
- *       length-prefixed, so no two different requests can produce the same input. A field that is null is
- *       left out, which is what lets an optional field be added later without changing the fingerprint of
- *       every request stored before it existed.</li>
+ *       length-prefixed, so no two different requests can produce the same input. Null fields are left out,
+ *       so adding an optional field later keeps every stored fingerprint valid.</li>
  *   <li><b>Operator calls</b> (any POST through {@link IdempotencyFilter}) are fingerprinted from the method,
  *       the path, the query parameters in sorted order, and the JSON body in canonical form: object keys
  *       sorted, insignificant whitespace removed, numbers compared by value. A body that is not JSON (a

@@ -52,7 +52,6 @@ public class MerchantSimulator {
     public record Applied(String state, long sequence) {
     }
 
-    /** The answer the simulated server gives. */
     public record Answer(int status, long delayMillis) {
     }
 

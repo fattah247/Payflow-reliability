@@ -223,7 +223,7 @@ public class ChaosRunner {
             }
         }
 
-        // ---- the shop and its customers ----------------------------------------------------------
+        // The shop and its customers
 
         private JsonNode asMerchant(String method, String path, Object body, String idempotencyKey) {
             RestClient.RequestBodySpec spec = http.method(HttpMethod.valueOf(method)).uri(path)
@@ -363,7 +363,7 @@ public class ChaosRunner {
             asMerchant("POST", "/api/payment-intents/" + id + "/cancel", Map.of("reason", "ABANDONED"), null);
         }
 
-        // ---- the platform's jobs -----------------------------------------------------------------
+        // The platform's jobs
 
         /** Settlement runs for this merchant released together; the payout goes out at once. */
         private void settleRacing(int racers) {
@@ -399,7 +399,7 @@ public class ChaosRunner {
                     Caller.system("chaos-provider-report"));
         }
 
-        // ---- the bank and the provider -----------------------------------------------------------
+        // The bank and the provider
 
         private void bankFault(BankFaults.Mode mode, int step) {
             Map<String, Object> body = new LinkedHashMap<>();
@@ -455,7 +455,7 @@ public class ChaosRunner {
             }
         }
 
-        // ---- settling down -----------------------------------------------------------------------
+        // Settling down
 
         /**
          * Lets every pending effect play out: the provider recovers, webhooks and provider calls finish, lost results

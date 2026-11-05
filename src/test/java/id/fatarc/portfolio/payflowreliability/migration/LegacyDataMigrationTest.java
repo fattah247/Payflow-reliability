@@ -75,7 +75,7 @@ class LegacyDataMigrationTest {
         return configuration.load();
     }
 
-    // ---- V1 data ----------------------------------------------------------------------------------
+    // V1 data
 
     private void payment(UUID id, String state, String stateBeforeReview, String amount, OffsetDateTime updatedAt) {
         jdbc.update("""
@@ -155,7 +155,7 @@ class LegacyDataMigrationTest {
         }
     }
 
-    // ---- the upgrade --------------------------------------------------------------------------------
+    // The upgrade
 
     @Test
     void shouldCarryLegacyDataForwardConsistently() {

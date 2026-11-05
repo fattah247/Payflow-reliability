@@ -63,7 +63,6 @@ public class MerchantWebhookDispatcher {
                 .build();
     }
 
-    /** What one run did. */
     public record RunReport(int attempted, int delivered, int retrying, int failed, int skipped) {
     }
 
