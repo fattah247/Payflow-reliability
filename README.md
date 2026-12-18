@@ -772,6 +772,7 @@ show one refund.
 | Slowness measured as money | "slow but up" passes every health check while customers leave | [027](docs/adr/027-slowness-as-money.md) |
 | Device risk decided on the server, measured as money | the device can lie; the server knows the amount; every threshold has a price | [028](docs/adr/028-device-risk-as-money.md) |
 | One worklist for people | one call answers "what needs me now, and how do I resolve it?", with due times that match the alerts | [029](docs/adr/029-one-worklist-for-people.md) |
+| External agents read an allow-list and only propose | a confused or steered agent can read investigation views and file a proposal, never move money | [031](docs/adr/031-external-agent-access.md) |
 
 ---
 
