@@ -70,7 +70,7 @@ public class SimController {
     public record SlowRequest(Long checkoutPageMillis, Long payMillis, Boolean holdWebhooks) {
     }
 
-    // ---- simulation controls: the customer and the outside world -------------------------------
+    // Simulation controls: the customer and the outside world
 
     /** The customer opens the provider's hosted payment page. Slow when the provider is slow; nothing is charged. */
     @PostMapping("/checkout/{paymentIntentId}")
@@ -170,7 +170,7 @@ public class SimController {
         return ResponseEntity.noContent().build();
     }
 
-    // ---- the provider API this platform calls ----------------------------------------------------
+    // The provider API this platform calls
 
     @GetMapping("/payments/{paymentIntentId}")
     public Map<String, Object> payment(@RequestHeader(value = "Authorization", required = false) String authorization,

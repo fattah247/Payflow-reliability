@@ -100,7 +100,7 @@ row per event and a background job, and two things shops must do: verify the sig
 while ordering by sequence. [docs/merchant-webhooks.md](../merchant-webhooks.md) shows both, and the merchant simulator
 does both in the demo.
 
-Limits, honestly:
+Limits that remain:
 
 - The guard checks the address before sending, and the HTTP client resolves the name again when it connects. A name
   whose DNS answer changes between the two (DNS rebinding) could slip through. Production closes this by sending

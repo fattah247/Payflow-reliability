@@ -168,7 +168,7 @@ public class CheckoutLoadGenerator {
         return keys == KeyStrategy.PER_CHECKOUT ? "checkout-" + customer.reference() : "checkout-" + customer.reference() + "-try-" + attempt;
     }
 
-    // ---- the shop's calls to this payment system's public API -----------------------------------------
+    // The shop's calls to this payment system's public API
 
     private Created create(RestClient client, String merchantKey, String idempotencyKey, Customer customer) {
         ResponseEntity<JsonNode> response = client.post().uri("/api/payment-intents")
@@ -191,7 +191,7 @@ public class CheckoutLoadGenerator {
                 .retrieve().toBodilessEntity();
     }
 
-    // ---- the customer's calls to the provider ---------------------------------------------------------
+    // The customer's calls to the provider
 
     private long openCheckoutPage(RestClient client, String paymentId) {
         ResponseEntity<Void> response = client.post().uri("/provider-sim/v1/checkout/{id}", paymentId)

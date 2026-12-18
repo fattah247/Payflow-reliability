@@ -75,7 +75,7 @@ class LegacyDataMigrationTest {
         return configuration.load();
     }
 
-    // ---- V1 data ----------------------------------------------------------------------------------
+    // V1 data
 
     private void payment(UUID id, String state, String stateBeforeReview, String amount, OffsetDateTime updatedAt) {
         jdbc.update("""
@@ -155,7 +155,7 @@ class LegacyDataMigrationTest {
         }
     }
 
-    // ---- the upgrade --------------------------------------------------------------------------------
+    // The upgrade
 
     @Test
     void shouldCarryLegacyDataForwardConsistently() {
@@ -164,7 +164,7 @@ class LegacyDataMigrationTest {
 
         var result = flyway("latest").migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.targetSchemaVersion).isEqualTo("13");
+        assertThat(result.targetSchemaVersion).isEqualTo("15");
 
         assertThat(jdbc.queryForObject("select state from payment_intents where id = ?", String.class, refundRequested))
                 .as("REFUND_REQUESTED is no longer a payment state; the refund itself stays in flight").isEqualTo("SUCCESS");

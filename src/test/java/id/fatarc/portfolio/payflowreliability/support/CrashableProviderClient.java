@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * The real HTTP provider client, with one addition for tests: it can be armed so that the process "dies"
  * right after the provider has answered a money-moving call. The answer is lost, nothing after the call
- * runs, and whatever the worker committed before the call stays committed: exactly what a crash leaves.
+ * runs, and whatever the worker committed before the call stays committed.
  */
 public class CrashableProviderClient implements PaymentProviderClient {
     private final PaymentProviderClient delegate;

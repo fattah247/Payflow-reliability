@@ -32,7 +32,7 @@ So we audited every path a key travels, wrote the rules down, and gave each rule
 
 ### 1. Clients generate the key once per business operation, and we document how
 
-The full client contract is in [docs/idempotency-keys.md](../idempotency-keys.md). In short: generate the key
+The full client contract is in [docs/idempotency-keys.md](../idempotency-keys.md). Generate the key
 before the first attempt, store it with the order, reuse it on every retry (including after a restart), never
 derive it from time, attempt numbers or request ids, and retry with the identical request.
 

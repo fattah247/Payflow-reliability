@@ -23,7 +23,6 @@ public final class CheckoutRun {
                           Integer customers, KeyStrategy keyStrategy) {
     }
 
-    /** Count and money. */
     public record Tally(long count, BigDecimal amount) {
         static Tally zero() {
             return new Tally(0, BigDecimal.ZERO);

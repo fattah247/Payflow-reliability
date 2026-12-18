@@ -78,7 +78,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * Base for tests that exercise real transaction boundaries, real HTTP (the provider simulator and its
- * webhooks run over this server's port) and real security. Tests are deliberately NOT wrapped in a
+ * webhooks run over this server's port) and real security. Tests are not wrapped in a
  * test-managed transaction: each service call commits or rolls back exactly as it would in production.
  * Background workers are off (see application-test.yml); tests run each job explicitly.
  */
@@ -102,7 +102,7 @@ public abstract class IntegrationTest {
             "bank_statement_lines", "bank_statements", "bank_accounts", "sim_payout_items", "sim_payouts", "bank_sim_entries",
             "bank_sim_statements", "bank_sim_accounts", "settlement_batch_items", "settlement_batches", "ledger_postings",
             "ledger_journals", "outbox_commands", "provider_events", "refund_requests", "review_cases",
-            "payment_transactions", "audit_events", "idempotency_records", "risk_decisions", "merchant_events",
+            "payment_transactions", "audit_events", "idempotency_records", "risk_decisions", "merchant_webhook_attempts", "merchant_events",
             "merchant_webhook_endpoints", "payment_intents", "merchant_api_keys", "merchants", "sim_webhook_deliveries", "sim_operations", "sim_payments", "sim_api_requests");
 
     @Autowired protected MockMvc mockMvc;
@@ -183,7 +183,7 @@ public abstract class IntegrationTest {
                 connection.getMetaData().getDatabaseProductName().toLowerCase().contains("postgres")));
     }
 
-    // ---- payments -------------------------------------------------------------------------------
+    // Payments
 
     protected PaymentIntent createIntent(String reference, String amount) {
         return createIntent(MERCHANT_A, reference, amount, "IDR");
@@ -245,7 +245,7 @@ public abstract class IntegrationTest {
         return reload(intent);
     }
 
-    // ---- the bank leg ---------------------------------------------------------------------------
+    // The bank leg
 
     /**
      * What happens after a batch is created, compressed: the provider executes the payout (outbox), the bank books
@@ -321,7 +321,7 @@ public abstract class IntegrationTest {
         return auditEventRepository.findByPaymentIntentIdOrderBySequenceNumberAsc(intent.getId());
     }
 
-    // ---- background jobs, run explicitly ----------------------------------------------------------
+    // Background jobs, run explicitly
 
     /** Delivers every due simulated webhook, including retries, until nothing is left to send. */
     protected void deliverWebhooks() {
@@ -344,7 +344,7 @@ public abstract class IntegrationTest {
         return total;
     }
 
-    // ---- HTTP -----------------------------------------------------------------------------------
+    // HTTP
 
     protected static MockHttpServletRequestBuilder as(String apiKey, MockHttpServletRequestBuilder request) {
         return request.header("Authorization", "Bearer " + apiKey);
@@ -389,7 +389,7 @@ public abstract class IntegrationTest {
         return objectMapper.readTree(result.andReturn().getResponse().getContentAsString());
     }
 
-    // ---- concurrency ----------------------------------------------------------------------------
+    // Concurrency
 
     /** Runs the task on {@code threads} threads released at the same instant; returns each result or the thrown exception. */
     protected static <T> List<Object> race(int threads, Callable<T> task) throws InterruptedException {

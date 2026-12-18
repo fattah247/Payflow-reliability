@@ -1,5 +1,7 @@
 package id.fatarc.portfolio.payflowreliability.bank;
 
+import id.fatarc.portfolio.payflowreliability.common.BusinessException;
+import id.fatarc.portfolio.payflowreliability.common.ErrorCode;
 import id.fatarc.portfolio.payflowreliability.common.Keyset;
 import id.fatarc.portfolio.payflowreliability.common.PageCursor;
 import id.fatarc.portfolio.payflowreliability.common.PageResponses;
@@ -11,6 +13,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -63,15 +67,23 @@ public class BankController {
 
     /**
      * Imported bank lines, a page at a time: those carrying one payout reference ({@code endToEndId}), those of one
-     * statement, and/or those with one match status, oldest first; without a filter, newest first.
+     * statement, with one match status, of one exact {@code amount} (what the bank credited: a payout's net, not the
+     * payments' gross), and/or booked between {@code bookedFrom} and {@code bookedTo} (inclusive dates), oldest first;
+     * without a filter, newest first.
      */
     @GetMapping("/lines")
     @Transactional(readOnly = true)
     public ResponseEntity<List<BankStatementLine>> lines(@RequestParam(required = false) BankLineStatus status,
                                                          @RequestParam(required = false) String endToEndId,
                                                          @RequestParam(required = false) String statementId,
+                                                         @RequestParam(required = false) BigDecimal amount,
+                                                         @RequestParam(required = false) LocalDate bookedFrom,
+                                                         @RequestParam(required = false) LocalDate bookedTo,
                                                          @RequestParam(required = false) Integer limit,
                                                          @RequestParam(required = false) String after) {
+        if (bookedFrom != null && bookedTo != null && bookedFrom.isAfter(bookedTo)) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "bookedFrom must not be after bookedTo.");
+        }
         Specification<BankStatementLine> filter = Keyset.all();
         if (status != null) {
             filter = filter.and((root, query, cb) -> cb.equal(root.get("matchStatus"), status));
@@ -82,7 +94,17 @@ public class BankController {
         if (statementId != null) {
             filter = filter.and((root, query, cb) -> cb.equal(root.get("statementId"), statementId));
         }
-        boolean filtered = status != null || endToEndId != null || statementId != null;
+        if (amount != null) {
+            filter = filter.and((root, query, cb) -> cb.equal(root.get("amount"), amount));
+        }
+        if (bookedFrom != null) {
+            filter = filter.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("bookingDate"), bookedFrom));
+        }
+        if (bookedTo != null) {
+            filter = filter.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("bookingDate"), bookedTo));
+        }
+        boolean filtered = status != null || endToEndId != null || statementId != null || amount != null
+                || bookedFrom != null || bookedTo != null;
         return PageResponses.of(Keyset.page(lineRepository, filter, "importedAt", filtered, PageCursor.decode(after), limit,
                 line -> new PageCursor(line.getImportedAt(), line.getId())));
     }

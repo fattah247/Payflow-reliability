@@ -162,7 +162,7 @@ resolve_case() {
   as_ops request POST "/api/review-cases/$case_id/resolve" "{\"note\": \"$note\", \"action\": \"$action\"}" "$@"
 }
 
-# ---- provider simulator: the customer and the outside world ----------------------------------------
+# Provider simulator: the customer and the outside world
 
 # customer_pays PAYMENT AMOUNT [EXTRA_JSON]  -> the customer pays at the provider, which then sends webhooks
 customer_pays() {
@@ -240,7 +240,7 @@ rows = json.load(sys.stdin, parse_float=decimal.Decimal)
 print(rows[0]["owedToMerchant"] if rows else "0")'
 }
 
-# ---- settlement and the bank leg --------------------------------------------------------------------
+# Settlement and the bank leg
 
 # quiet_outbox  -> waits until no provider call is pending, so a fault injected next hits this scenario's call
 quiet_outbox() {

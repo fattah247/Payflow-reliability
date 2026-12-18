@@ -38,10 +38,9 @@ public class MerchantEventService {
     }
 
     /**
-     * One page, oldest first. A merchant sees only its own events; an operator may narrow to one merchant. {@code from}
-     * starts the list at a time (inclusive): a shop catching up starts a few minutes before the newest event it processed
-     * and skips ids it has seen, because an event is listed by when it was written, and a transaction that commits late
-     * can land just behind a reader.
+     * One page, oldest first. A merchant sees only its own events; an operator may narrow to one merchant.
+     * {@code from} is inclusive. Events are listed by write time and a late commit can land behind a reader, so a shop
+     * catching up starts a few minutes before its newest event and skips ids it has seen.
      */
     @Transactional(readOnly = true)
     public PageSlice<MerchantEvent> page(Caller caller, String merchantId, UUID paymentIntentId, String type,

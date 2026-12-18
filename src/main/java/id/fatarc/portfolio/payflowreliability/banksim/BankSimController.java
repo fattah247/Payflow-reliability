@@ -38,7 +38,7 @@ public class BankSimController {
     public record CloseRequest(String currency, LocalDate through) {
     }
 
-    // ---- what a bank offers: accounts and statements ---------------------------------------------
+    // What a bank offers: accounts and statements
 
     @GetMapping("/accounts")
     public List<Map<String, Object>> accounts(@RequestHeader(value = "Authorization", required = false) String authorization) {
@@ -76,7 +76,7 @@ public class BankSimController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown statement " + statementId));
     }
 
-    // ---- simulation controls: the passing of business days and what goes wrong ---------------------
+    // Simulation controls: the passing of business days and what goes wrong
 
     @PostMapping("/days/close")
     public List<Map<String, Object>> closeDays(@RequestHeader(value = "Authorization", required = false) String authorization,

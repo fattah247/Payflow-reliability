@@ -97,6 +97,18 @@ the bank statement, with the evidence at each stage, and shows slowness and devi
 
 ---
 
+## Used by payflow-ops-agent
+
+[payflow-ops-agent](https://github.com/fattah247/payflow-ops-agent) is a separate, read-mostly AI operations agent:
+given "payment X looks stuck", it investigates through this API and returns a diagnosis that cites what it read. It
+signs in with its own agent key, reads an allow-list of investigation views (**A** in the [API](#api) tables), and
+its one write is a reversal *proposal*: an operator approves or rejects it through the usual two-person flow, so the
+agent never moves money. Why the boundary sits there: [ADR 031](docs/adr/031-external-agent-access.md). To test the
+agent locally, `SPRING_PROFILES_ACTIVE=dev-scenarios` seeds seven healthy and broken payments
+([docs/dev-scenarios.md](docs/dev-scenarios.md)); it refuses to start next to a production profile.
+
+---
+
 ## Tech Stack
 
 - Java 21, Spring Boot 3.5 (Web, Validation, Data JPA, Security, Actuator)
@@ -283,6 +295,7 @@ simulator start. No local JDK? `docker compose up --build` runs the app and Post
 |---|---|---|
 | Operator `ops-ana` | `pf_o_local_ops-ana` | configured as a SHA-256 hash in `application.yml` |
 | Operator `ops-budi` | `pf_o_local_ops-budi` | the second operator for two-person approvals |
+| Agent `ops-agent` | `pf_a_local_ops-agent` | [payflow-ops-agent](https://github.com/fattah247/payflow-ops-agent): reads, and proposes reversals ([ADR 031](docs/adr/031-external-agent-access.md)) |
 | Merchant | issued by `POST /api/merchants` | shown once; stored as a hash |
 | Provider webhook secret | `whsec_local_payflow` | `PAYFLOW_PROVIDER_WEBHOOK_SECRETS` (comma-separated for rotation) |
 
@@ -546,7 +559,8 @@ PostgreSQL), so every one can be reproduced.
 ## API
 
 Every endpoint needs `Authorization: Bearer <key>` except health, the signed webhook and the simulators (which
-check their own keys). **M** = merchant key (own payments only), **O** = operator key.
+check their own keys). **M** = merchant key (own payments only), **O** = operator key, **A** = agent key (reads the
+rows marked A and proposes reversals, nothing else; [ADR 031](docs/adr/031-external-agent-access.md)).
 
 ### Merchants
 
@@ -565,9 +579,10 @@ check their own keys). **M** = merchant key (own payments only), **O** = operato
 | POST | `/api/payment-intents/{id}/start` | M, O | Retrying a start is a no-op. **409** `STEP_UP_REQUIRED` before a step-up is confirmed; **422** `PAYMENT_BLOCKED` |
 | POST | `/api/payment-intents/{id}/confirm` | M | Body `{method}`: the step-up confirmation the shop verified (`STEP_UP_KEY` or `TAP`, as required); **422** `CONFIRMATION_METHOD_MISMATCH`. Repeating it is a no-op |
 | POST | `/api/payment-intents/{id}/cancel` | M, O | Body `{reason}` (for example `ABANDONED`), only before the customer paid. Repeating it is a no-op |
-| GET | `/api/payment-intents/{id}` | M, O | Another merchant's payment is **404** |
-| GET | `/api/payment-intents?merchantReference=&limit=&after=` | M, O | Your payments for one of your references, newest first: how to find a payment after losing its idempotency key. Operators also pass `merchantId` |
-| GET | `/api/payment-intents/{id}/case-file` | O | Attention summary, settlement certainty per stage, device-risk decision, provider transactions, events (webhook or poll), provider calls, refunds, settlement items, ledger journals, review cases, audit chain verification, timeline |
+| GET | `/api/payment-intents/{id}` | M, O, A | Another merchant's payment is **404** |
+| GET | `/api/payment-intents?merchantReference=&limit=&after=` | M, O, A | Your payments for one of your references, newest first: how to find a payment after losing its idempotency key. Operators also pass `merchantId` |
+| GET | `/api/payment-intents/{id}/case-file` | O, A | Attention summary, settlement certainty per stage, device-risk decision, provider transactions, events (webhook or poll), provider calls, refunds, settlement items, ledger journals, review cases, audit chain verification, timeline |
+| POST | `/api/payment-intents/{id}/reversal-requests` | O, A | Body `{note}`, `Idempotency-Key` required. Proposes `REQUIRE_REVERSAL` on the held payment's open review case and moves nothing: **202** with the case `AWAITING_APPROVAL`; a different operator approves or rejects it under Review cases. **409** `REVERSAL_ALREADY_PROPOSED`; **422** `REVERSAL_NOT_APPLICABLE` when the payment is not held or nothing was captured |
 
 ### Provider webhook
 
@@ -588,8 +603,8 @@ check their own keys). **M** = merchant key (own payments only), **O** = operato
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/api/outbox?status=&limit=&after=` | O | `PENDING`, `SUCCEEDED`, `FAILED`, `NEEDS_REVIEW`, `CANCELLED`, with attempts and last error |
-| GET | `/api/outbox/{id}` | O | |
+| GET | `/api/outbox?status=&paymentIntentId=&limit=&after=` | O, A | `PENDING`, `SUCCEEDED`, `FAILED`, `NEEDS_REVIEW`, `CANCELLED`, with attempts and last error; oldest first when filtered |
+| GET | `/api/outbox/{id}` | O, A | |
 | POST | `/api/outbox/{id}/retry` | O | Requeue a call with an unknown outcome (safe: same idempotency key) |
 | POST | `/api/outbox/run` | O | Run the worker now |
 
@@ -598,12 +613,12 @@ check their own keys). **M** = merchant key (own payments only), **O** = operato
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | POST | `/api/settlements/batches?merchantId=&currency=` | O | **201** with captures, deductions and net. `currency` only if several are payable (**422** lists them). **409** `NOTHING_TO_SETTLE`, also when the net is not positive (it carries forward) |
-| GET | `/api/settlements/batches?merchantId=&limit=&after=` | O | Newest first |
-| GET | `/api/settlements/batches/{batchId}/items` | O | Signed items: `CAPTURE`, `REFUND`, `REVERSAL` |
-| GET | `/api/settlements/backlog` | O | What the next batches would pay, per merchant and currency |
-| GET | `/api/ledger/balances?merchantId=&currency=` | O | Account balances and what is owed to each merchant |
-| GET | `/api/ledger/journals?paymentIntentId=` or `?reference=` | O | Journals with their postings; `reference` is, for example, a settlement batch id |
-| GET | `/api/ledger/invariants` | O | Runs the books-versus-operations check |
+| GET | `/api/settlements/batches?merchantId=&limit=&after=` | O, A | Newest first |
+| GET | `/api/settlements/batches/{batchId}/items` | O, A | Signed items: `CAPTURE`, `REFUND`, `REVERSAL` |
+| GET | `/api/settlements/backlog` | O, A | What the next batches would pay, per merchant and currency |
+| GET | `/api/ledger/balances?merchantId=&currency=` | O, A | Account balances and what is owed to each merchant |
+| GET | `/api/ledger/journals?paymentIntentId=` or `?reference=` | O, A | Journals with their postings; `reference` is, for example, a settlement batch id |
+| GET | `/api/ledger/invariants` | O, A | Runs the books-versus-operations check |
 | POST | `/api/reconciliation/reports` | O | Up to 1000 rows (optionally with `refundedAmount`) and the provider's `payouts`. With `settlementDate` (and optionally `merchantId`), payouts missing from the report are flagged. Verdicts: `RECONCILED`, `MATCHED_AWAITING_BANK`, `ALREADY_RECONCILED`, `MATCHED_NO_ACTION`, `MISMATCH`, `NOT_FOUND_LOCALLY`, `DUPLICATE_ROW`, `MISSING_FROM_REPORT` |
 
 ### Bank statements and three-way reconciliation
@@ -612,11 +627,11 @@ check their own keys). **M** = merchant key (own payments only), **O** = operato
 |---|---|---|---|
 | POST | `/api/bank/statements` | O | One camt.053 file (`application/xml`). **200** `IMPORTED` or `ALREADY_IMPORTED`; **409** `CONFLICT` (same id or number, other content; a break is opened); **422** `BANK_STATEMENT_INVALID` |
 | POST | `/api/bank/statements/pull` | O | Download and import every statement the bank has that is not complete here yet (also runs every minute) |
-| GET | `/api/bank/statements?limit=&after=` | O | Imported statements (number, date, balances, entries), newest first |
-| GET | `/api/bank/lines?endToEndId=&statementId=&status=&limit=&after=` | O | Bank lines carrying one payout reference, of one statement, or with one match status (`MATCHED`, `SUSPENSE`, `RETURN`, `CLEARED`); oldest first when filtered, newest first otherwise |
+| GET | `/api/bank/statements?limit=&after=` | O, A | Imported statements (number, date, balances, entries), newest first |
+| GET | `/api/bank/lines?endToEndId=&statementId=&status=&amount=&bookedFrom=&bookedTo=&limit=&after=` | O, A | Bank lines carrying one payout reference, of one statement, with one match status (`MATCHED`, `SUSPENSE`, `RETURN`, `CLEARED`), of one exact amount (what the bank credited) and/or booked within inclusive dates; oldest first when filtered, newest first otherwise |
 | POST | `/api/reconciliation/three-way/run` | O | Match suspense lines, declare missing credits, reconcile payments (also runs every 5 minutes) |
-| GET | `/api/reconciliation/three-way/batches/{batchId}` | O | One payout seen three ways: ledger, provider, bank lines, every check, its breaks |
-| GET | `/api/reconciliation/breaks?status=&category=&batchId=&limit=&after=` | O | Breaks with owner, amount, suspense, age, due time, overdue and allowed actions; oldest first with a status (a queue), newest first otherwise |
+| GET | `/api/reconciliation/three-way/batches/{batchId}` | O, A | One payout seen three ways: ledger, provider, bank lines, every check, its breaks |
+| GET | `/api/reconciliation/breaks?status=&category=&batchId=&limit=&after=` | O, A | Breaks with owner, amount, suspense, age, due time, overdue and allowed actions; oldest first with a status (a queue), newest first otherwise |
 | POST | `/api/reconciliation/breaks/{id}/resolve` | O | Body `{action, batchId, note}`: `ASSIGN_TO_BATCH` (an unmatched or late credit; the amount must still match) or `ACKNOWLEDGE` (only breaks that hold no money); **422** `BREAK_ACTION_NOT_APPLICABLE` |
 
 ### Device risk
@@ -633,8 +648,8 @@ check their own keys). **M** = merchant key (own payments only), **O** = operato
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/api/review-cases?status=UNRESOLVED\|OPEN\|AWAITING_APPROVAL\|RESOLVED\|ALL&reason=&paymentIntentId=&limit=&after=` | O | Oldest first, with `paymentState`, `allowedActions`, `approvalRequiredFor`, `dueAt` and `overdue` |
-| GET | `/api/review-cases/{id}` | O | |
+| GET | `/api/review-cases?status=UNRESOLVED\|OPEN\|AWAITING_APPROVAL\|RESOLVED\|ALL&reason=&paymentIntentId=&limit=&after=` | O, A | Oldest first, with `paymentState`, `allowedActions`, `approvalRequiredFor`, `dueAt` and `overdue` |
+| GET | `/api/review-cases/{id}` | O, A | |
 | POST | `/api/review-cases/{id}/resolve` | O | Body `{note, action}`. **200** applied; **202** `AWAITING_APPROVAL` for `APPROVE_REFUND` and `REQUIRE_REVERSAL`; **422** explains what is allowed and why |
 | POST | `/api/review-cases/{id}/approve` | O | A different operator than the proposer; **403** `FOUR_EYES_REQUIRED` otherwise |
 | POST | `/api/review-cases/{id}/reject-proposal` | O | The case is open again |
@@ -645,10 +660,10 @@ check their own keys). **M** = merchant key (own payments only), **O** = operato
 |---|---|---|---|
 | GET | `/api/audit-events?paymentIntentId=` or `?aggregateType=&aggregateId=` | O | |
 | GET | `/api/audit-events/verify?paymentIntentId=` or `?chainKey=` | O | Recomputes the hash chain; reports the first broken event |
-| GET | `/api/operations/summary` | O | Payments per state, stuck payments, review queue (unresolved, awaiting approval, by reason, oldest), refunds, provider calls, settlement backlog, last ledger check, money at risk |
-| GET | `/api/operations/worklist?owner=&limit=&after=` | O | Everything waiting for a person, most urgent first (paged by due time; the summary counts everything): owner, money, due time, next step, the calls that resolve it and the evidence; for an unmatched credit, the payout it most likely belongs to ([ADR 029](docs/adr/029-one-worklist-for-people.md)) |
-| GET | `/api/operations/money-at-risk?merchantId=` | O | Every kind of money at risk as counts and amounts, for everything or one merchant |
-| GET | `/api/operations/invariants` | O | Every money rule checked now, with the evidence of each violation |
+| GET | `/api/operations/summary` | O, A | Payments per state, stuck payments, review queue (unresolved, awaiting approval, by reason, oldest), refunds, provider calls, settlement backlog, last ledger check, money at risk |
+| GET | `/api/operations/worklist?owner=&limit=&after=` | O, A | Everything waiting for a person, most urgent first (paged by due time; the summary counts everything): owner, money, due time, next step, the calls that resolve it and the evidence; for an unmatched credit, the payout it most likely belongs to ([ADR 029](docs/adr/029-one-worklist-for-people.md)) |
+| GET | `/api/operations/money-at-risk?merchantId=` | O, A | Every kind of money at risk as counts and amounts, for everything or one merchant |
+| GET | `/api/operations/invariants` | O, A | Every money rule checked now, with the evidence of each violation |
 | POST | `/api/operations/sweeps/payment-status?olderThanSeconds=` | O | Ask the provider about waiting payments now |
 | GET | `/actuator/prometheus`, `/actuator/metrics` | O | `/actuator/health` (and liveness/readiness) is public |
 
@@ -672,9 +687,10 @@ See the [integration guide](docs/merchant-webhooks.md) for verifying signatures 
 | GET | `/api/webhook-endpoint` | M | The endpoint, without the secret; **404** `WEBHOOK_ENDPOINT_NOT_FOUND` |
 | DELETE | `/api/webhook-endpoint` | M | Switch deliveries off; events are still recorded (`SKIPPED`) and listed |
 | POST | `/api/webhook-endpoint/rotate-secret` | M | A new `secret`; the previous one keeps signing next to it until `previousSecretSignsUntil` (24 h) |
-| GET | `/api/events?paymentIntentId=&type=&status=&from=&limit=&after=` | M, O | Events oldest first, with their delivery state and the exact `payload`; a merchant sees its own, an operator may pass `merchantId` |
-| GET | `/api/events/{id}` | M, O | Another merchant's event is **404** `MERCHANT_EVENT_NOT_FOUND` |
+| GET | `/api/events?paymentIntentId=&type=&status=&from=&limit=&after=` | M, O, A | Events oldest first, with their delivery state and the exact `payload`; a merchant sees its own, an operator may pass `merchantId` |
+| GET | `/api/events/{id}` | M, O, A | Another merchant's event is **404** `MERCHANT_EVENT_NOT_FOUND` |
 | POST | `/api/events/{id}/redeliver` | M, O | Send again from the first attempt (a pending one: now, without waiting for its backoff); **404** `WEBHOOK_ENDPOINT_NOT_FOUND` without an enabled endpoint |
+| GET | `/api/webhook-attempts?eventId=&paymentIntentId=&merchantId=&succeeded=&from=&limit=&after=` | O, A | Every delivery attempt: when, the status code or error, how long it took, the event's status after it, and the destination's scheme, host and port only; oldest first when filtered |
 | POST | `/api/merchant-webhooks/run` | O | Run the sender now (it also runs every second) |
 
 Deliveries are `POST`s with `Payflow-Event-Id`, `Payflow-Event-Type` and `Payflow-Signature: t=<unix>,v1=<hex>` (two
@@ -772,6 +788,7 @@ show one refund.
 | Slowness measured as money | "slow but up" passes every health check while customers leave | [027](docs/adr/027-slowness-as-money.md) |
 | Device risk decided on the server, measured as money | the device can lie; the server knows the amount; every threshold has a price | [028](docs/adr/028-device-risk-as-money.md) |
 | One worklist for people | one call answers "what needs me now, and how do I resolve it?", with due times that match the alerts | [029](docs/adr/029-one-worklist-for-people.md) |
+| External agents read an allow-list and only propose | a confused or steered agent can read investigation views and file a proposal, never move money | [031](docs/adr/031-external-agent-access.md) |
 
 ---
 
@@ -800,6 +817,7 @@ show one refund.
   risk as money, and how it is all tested together
 - [Idempotency Keys: the client contract](docs/idempotency-keys.md)
 - [Merchant Webhooks: the integration guide](docs/merchant-webhooks.md)
+- [Dev Scenarios](docs/dev-scenarios.md): seeded healthy and broken payments for testing payflow-ops-agent
 - [Demo Flow](docs/demo-flow.md)
 - [Architecture Flow](docs/architecture-flow.md)
 - [Failure Scenarios](docs/failure-scenarios.md), each with the test that proves it
@@ -840,7 +858,7 @@ Intentional omissions, and what a production deployment would add:
 - merchant webhook URLs are checked before sending, but the HTTP client resolves the name again (DNS rebinding);
   production sends through an egress proxy that enforces the same rule, and keeps signing secrets encrypted
 
-The full list for the settlement and risk work is in [Settlement certainty: honest limits](docs/settlement-certainty.md#6-honest-limits).
+The full list for the settlement and risk work is in [Settlement certainty: limits](docs/settlement-certainty.md#6-limits).
 
 ---
 
@@ -858,8 +876,6 @@ The full list for the settlement and risk work is in [Settlement certainty: hone
 8. `RiskPolicy` and `RiskService`: the decision, the hold and the evidence
 9. `MoneyInvariantService` and `MoneyInvariantPropertyTest`: the rules and the random histories that test them
 10. `OutboxTest`, `ThreeWayReconciliationTest`, `DeviceRiskFlowTest`, `LegacyDataMigrationTest`
-
-The core idea: a small backend that stays correct when the world around it misbehaves, and can prove it.
 
 ---
 

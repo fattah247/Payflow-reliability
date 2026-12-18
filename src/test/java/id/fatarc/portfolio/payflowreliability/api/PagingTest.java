@@ -106,6 +106,57 @@ class PagingTest extends IntegrationTest {
     }
 
     @Test
+    void shouldWalkOnePaymentsProviderCallsOldestFirst() throws Exception {
+        PaymentIntent intent = paidIntent("ORDER-PAGE-O", "90000");
+        PaymentIntent other = paidIntent("ORDER-PAGE-O2", "90000");
+        List<String> expected = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            requestRefund(intent, "10000", "page-outbox-" + i);
+            requestRefund(other, "10000", "page-outbox-other-" + i);
+            clock.advance(java.time.Duration.ofSeconds(1));
+        }
+        outboxCommandRepository.findByPaymentIntentIdOrderByCreatedAtAsc(intent.getId())
+                .forEach(command -> expected.add(command.getId().toString()));
+
+        assertThat(expected).hasSize(3);
+        assertThat(walk(OPS_ANA_KEY, () -> get("/api/outbox").param("paymentIntentId", intent.getId().toString()).param("limit", "2"), "id"))
+                .containsExactlyElementsOf(expected);
+        assertThat(walk(OPS_ANA_KEY, () -> get("/api/outbox").param("paymentIntentId", intent.getId().toString())
+                .param("status", "SUCCEEDED"), "id")).isEmpty();
+        mockMvc.perform(as(OPS_ANA_KEY, get("/api/outbox").param("paymentIntentId", "not-a-uuid")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void shouldFindBankLinesByAmountAndBookingDate() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            paidIntent("ORDER-PAGE-L" + i, String.valueOf(10000 * (i + 1)));
+            settle(MERCHANT_A);
+            clock.advance(java.time.Duration.ofSeconds(1));
+        }
+        landPayouts();
+        JsonNode lines = body(mockMvc.perform(as(OPS_ANA_KEY, get("/api/bank/lines"))).andExpect(status().isOk()));
+        assertThat(lines).hasSize(3);
+        String amount = lines.get(1).path("amount").asText();
+        String booked = lines.get(1).path("bookingDate").asText();
+
+        assertThat(walk(OPS_ANA_KEY, () -> get("/api/bank/lines").param("amount", new java.math.BigDecimal(amount).setScale(2).toPlainString()), "id"))
+                .as("the same amount written with another scale").containsExactly(lines.get(1).path("id").asText());
+        assertThat(walk(OPS_ANA_KEY, () -> get("/api/bank/lines").param("bookedFrom", booked).param("bookedTo", booked).param("limit", "2"), "bookingDate"))
+                .hasSize(3).containsOnly(booked);
+        assertThat(walk(OPS_ANA_KEY, () -> get("/api/bank/lines").param("bookedTo",
+                java.time.LocalDate.parse(booked).minusDays(1).toString()), "id")).isEmpty();
+        mockMvc.perform(as(OPS_ANA_KEY, get("/api/bank/lines").param("bookedFrom", booked)
+                        .param("bookedTo", java.time.LocalDate.parse(booked).minusDays(1).toString())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mockMvc.perform(as(OPS_ANA_KEY, get("/api/bank/lines").param("amount", "lots")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
     void shouldRefuseACursorItDidNotIssue() throws Exception {
         mockMvc.perform(as(OPS_ANA_KEY, get("/api/review-cases").param("after", "not-a-cursor")))
                 .andExpect(status().isBadRequest())

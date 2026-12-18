@@ -33,6 +33,8 @@ public enum ErrorCode {
     PAYMENT_ON_HOLD(HttpStatus.CONFLICT, true),
     NOTHING_TO_SETTLE(HttpStatus.CONFLICT, false),
     REVIEW_CASE_ALREADY_RESOLVED(HttpStatus.CONFLICT, false),
+    /** A reversal of this payment is already proposed and waits for an operator to approve or reject it. */
+    REVERSAL_ALREADY_PROPOSED(HttpStatus.CONFLICT, false),
     REFUND_NOT_CANCELLABLE(HttpStatus.CONFLICT, false),
     MERCHANT_ALREADY_EXISTS(HttpStatus.CONFLICT, false),
     /** The same Idempotency-Key is still being processed by another request. */
@@ -45,6 +47,8 @@ public enum ErrorCode {
     REFUND_AMOUNT_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_ENTITY, false),
     SETTLEMENT_CURRENCY_REQUIRED(HttpStatus.UNPROCESSABLE_ENTITY, false),
     RESOLUTION_ACTION_NOT_APPLICABLE(HttpStatus.UNPROCESSABLE_ENTITY, false),
+    /** The payment cannot be reversed now: it is not held for review, or nothing was authorized or captured. */
+    REVERSAL_NOT_APPLICABLE(HttpStatus.UNPROCESSABLE_ENTITY, false),
     MERCHANT_INACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, false),
     /** The device-risk policy blocked this payment; it will never be handed to the provider. */
     PAYMENT_BLOCKED(HttpStatus.UNPROCESSABLE_ENTITY, false),

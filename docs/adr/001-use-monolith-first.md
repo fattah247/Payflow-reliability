@@ -15,7 +15,7 @@ Use a modular monolith with clear package boundaries.
 
 ## Tradeoffs
 
-The design is less visually flashy than microservices, but easier to test deeply and explain honestly.
+It is less flashy than microservices, but easier to test deeply and to explain.
 
 ## Consequences
 

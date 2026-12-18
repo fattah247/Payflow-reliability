@@ -20,9 +20,11 @@ public class ApiKeyAuthenticator {
     /** Hashes of the keys documented for local use; seeing them configured outside development is a mistake. */
     private static final Set<String> LOCAL_DEMO_KEY_HASHES = Set.of(
             Hashing.sha256Hex("pf_o_local_ops-ana"),
-            Hashing.sha256Hex("pf_o_local_ops-budi"));
+            Hashing.sha256Hex("pf_o_local_ops-budi"),
+            Hashing.sha256Hex("pf_a_local_ops-agent"));
 
     private final Map<String, String> operatorNamesByKeyHash;
+    private final Map<String, String> agentNamesByKeyHash;
     private final MerchantApiKeyRepository apiKeyRepository;
     private final MerchantRepository merchantRepository;
 
@@ -31,10 +33,19 @@ public class ApiKeyAuthenticator {
         this.operatorNamesByKeyHash = properties.operators().stream()
                 .collect(Collectors.toUnmodifiableMap(
                         operator -> operator.keySha256().toLowerCase(Locale.ROOT), SecurityProperties.Operator::name));
+        this.agentNamesByKeyHash = properties.agents().stream()
+                .collect(Collectors.toUnmodifiableMap(
+                        agent -> agent.keySha256().toLowerCase(Locale.ROOT), SecurityProperties.Agent::name));
+        if (agentNamesByKeyHash.keySet().stream().anyMatch(operatorNamesByKeyHash::containsKey)) {
+            // One key must never be both: the agent's narrow scope would silently become an operator's.
+            throw new IllegalStateException("An API key is configured both as an operator and as an agent.");
+        }
         this.apiKeyRepository = apiKeyRepository;
         this.merchantRepository = merchantRepository;
-        if (operatorNamesByKeyHash.keySet().stream().anyMatch(LOCAL_DEMO_KEY_HASHES::contains)) {
-            log.warn("Local demo operator API keys are configured. Replace payflow.security.operators outside local development.");
+        if (operatorNamesByKeyHash.keySet().stream().anyMatch(LOCAL_DEMO_KEY_HASHES::contains)
+                || agentNamesByKeyHash.keySet().stream().anyMatch(LOCAL_DEMO_KEY_HASHES::contains)) {
+            log.warn("Local demo operator or agent API keys are configured. Replace payflow.security.operators and"
+                    + " payflow.security.agents outside local development.");
         }
     }
 
@@ -46,6 +57,10 @@ public class ApiKeyAuthenticator {
         String operator = operatorNamesByKeyHash.get(hash);
         if (operator != null) {
             return Optional.of(Caller.operator(operator));
+        }
+        String agent = agentNamesByKeyHash.get(hash);
+        if (agent != null) {
+            return Optional.of(Caller.agent(agent));
         }
         return apiKeyRepository.findByKeyHashAndRevokedAtIsNull(hash)
                 .filter(key -> merchantRepository.findById(key.getMerchantId()).map(m -> m.isActive()).orElse(false))

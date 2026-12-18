@@ -1,4 +1,3 @@
-# Prometheus alerting rules for Payflow Reliability.
 # Every metric referenced here is checked against the application's /actuator/prometheus output by
 # AlertRulesTest, so a renamed metric fails the build instead of silently disabling an alert.
 # severity=page: money may be wrong or stuck right now. severity=ticket: needs attention within hours.

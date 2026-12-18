@@ -62,8 +62,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * </ul>
  *
  * The idempotency key is the command's, derived once from the business operation when the command was
- * created ({@code refund-<refundId>}, {@code reversal-<paymentId>}, {@code payout-<batchId>}), never per attempt: that is what lets a
- * worker that died after the provider acted be replaced by another that sends the very same request.
+ * created ({@code refund-<refundId>}, {@code reversal-<paymentId>}, {@code payout-<batchId>}), never per attempt, so a
+ * worker that replaces one that died after the provider acted sends the very same request.
  */
 @Component
 public class OutboxWorker {

@@ -142,7 +142,7 @@ public class PayoutMatcher {
         breakService.resolve(open, BreakResolution.ASSIGNED_TO_BATCH, actor, note);
     }
 
-    // ---- credits ---------------------------------------------------------------------------------
+    // Credits
 
     private Outcome credit(BankStatementLine line, SettlementBatch batch, String actor) {
         if (batch.getPayoutStatus() == PayoutStatus.LANDED || batch.getPayoutStatus() == PayoutStatus.BROKEN
@@ -224,7 +224,7 @@ public class PayoutMatcher {
                 "statementId=" + line.getStatementId() + ",bankLineId=" + line.getId());
     }
 
-    // ---- debits --------------------------------------------------------------------------------
+    // Debits
 
     private Outcome debitReversal(BankStatementLine line, SettlementBatch batch, String actor) {
         Optional<ReconciliationBreak> duplicate = breakService.findOpenDuplicateCredit(batch.getId(), line.getAmount());
@@ -258,7 +258,7 @@ public class PayoutMatcher {
                 "The bank returned the payout: " + money(line) + ".", "bankLineId=" + line.getId());
     }
 
-    // ---- suspense ------------------------------------------------------------------------------
+    // Suspense
 
     private Outcome suspense(BankStatementLine line, UUID batchId, BreakCategory category, String detail, String actor) {
         ledgerService.bankUnmatched(line.getId(), line.getCurrency(), line.signedAmount());

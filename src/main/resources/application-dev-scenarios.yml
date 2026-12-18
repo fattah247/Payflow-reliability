@@ -1,0 +1,7 @@
+# Local only: seeds the scenarios payflow-ops-agent is tested against (docs/dev-scenarios.md). The seeder refuses to
+# start next to a production profile, a real provider or a real bank (DevScenarioGuard).
+payflow:
+  # Freeze the scenarios as seeded: no worker retries the stuck call, sweeps the payments or re-sends the webhooks
+  # until someone calls the matching /run endpoint on purpose.
+  workers:
+    enabled: false

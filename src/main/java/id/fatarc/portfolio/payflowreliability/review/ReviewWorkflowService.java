@@ -123,9 +123,70 @@ public class ReviewWorkflowService {
         return describe(List.of(reviewCase)).getFirst();
     }
 
+    /**
+     * A reversal asked for over the API, by an operator or an external agent: the maker step only. It records a
+     * REQUIRE_REVERSAL proposal on the held payment's open case, exactly as {@link #resolve} would, and moves nothing;
+     * an operator other than the requester approves or rejects it through the usual checker calls (ADR 018, 031).
+     *
+     * @param requestKey the caller's Idempotency-Key, kept in the audit trail to tie the proposal to the request
+     */
+    @Transactional
+    public ReviewCaseView requestReversal(UUID paymentIntentId, String note, String requestKey, Caller caller) {
+        if (!caller.isOperator() && !caller.isAgent()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Only an operator or an agent may request a reversal.");
+        }
+        // Payment first, as everywhere: webhooks, decisions and other requests for this payment wait behind it.
+        PaymentIntent intent = paymentIntentService.lockRequired(paymentIntentId);
+        List<ReviewCase> unresolved = reviewCaseRepository
+                .findByStatusInAndPaymentIntentIdIn(ReviewStatus.UNRESOLVED, List.of(paymentIntentId)).stream()
+                .sorted(Comparator.comparing(ReviewCase::getCreatedAt).thenComparing(ReviewCase::getId))
+                .toList();
+        Optional<ReviewCase> pending = unresolved.stream()
+                .filter(reviewCase -> reviewCase.getStatus() == ReviewStatus.AWAITING_APPROVAL
+                        && reviewCase.getProposedAction() == ReviewAction.REQUIRE_REVERSAL)
+                .findFirst();
+        if (pending.isPresent()) {
+            throw new BusinessException(ErrorCode.REVERSAL_ALREADY_PROPOSED,
+                    "A reversal of payment " + paymentIntentId + " was already proposed by " + pending.get().getProposedBy()
+                            + " on review case " + pending.get().getId() + "; an operator approves or rejects it.");
+        }
+        for (ReviewCase candidate : unresolved) {
+            if (candidate.getStatus() != ReviewStatus.OPEN || !canDecideAHold(candidate)) {
+                continue;
+            }
+            Locked locked = lock(candidate.getId());
+            ReviewCase reviewCase = locked.reviewCase();
+            if (reviewCase.getStatus() == ReviewStatus.OPEN
+                    && allowedActions(locked.related()).contains(ReviewAction.REQUIRE_REVERSAL)) {
+                reviewCase.propose(ReviewAction.REQUIRE_REVERSAL, caller.name(), note, clock.instant());
+                auditService.record(AggregateType.MANUAL_REVIEW, reviewCase.getId().toString(), paymentIntentId,
+                        "MANUAL_REVIEW_PROPOSED", caller.name(), note,
+                        metadata(reviewCase, ReviewAction.REQUIRE_REVERSAL) + ",awaiting=second-operator,requestedBy="
+                                + caller.name() + ",requestKey=" + requestKey);
+                return describe(List.of(reviewCase)).getFirst();
+            }
+        }
+        throw new BusinessException(ErrorCode.REVERSAL_NOT_APPLICABLE, whyNotReversible(intent));
+    }
+
+    private static String whyNotReversible(PaymentIntent intent) {
+        if (!intent.isOnHold()) {
+            return "Payment " + intent.getId() + " is " + intent.getState() + ", not held for review. A reversal is decided"
+                    + " on a held payment's review case; nothing was proposed.";
+        }
+        if (!intent.canReverseFromReview()) {
+            return "Payment " + intent.getId() + " is held from " + intent.getStateBeforeReview()
+                    + ": nothing was authorized or captured, so there is nothing to reverse. Nothing was proposed.";
+        }
+        return "Payment " + intent.getId() + " has no open review case that can decide its hold. Nothing was proposed.";
+    }
+
     /** Second operator confirms a proposed money-moving decision. */
     @Transactional
     public ReviewCaseView approve(UUID reviewCaseId, String note, Caller caller) {
+        if (!caller.isOperator()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Only an operator approves a money-moving decision.");
+        }
         Locked locked = lock(reviewCaseId);
         ReviewCase reviewCase = locked.reviewCase();
         if (reviewCase.getStatus() == ReviewStatus.RESOLVED) {

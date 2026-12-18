@@ -11,7 +11,7 @@ This page answers that critique in one place. It explains, with the code and tes
 3. [what happens to every disagreement: breaks, owners, aging](#3-breaks-every-disagreement-has-an-owner);
 4. [how slowness and device risk show up as money in the same system](#4-slowness-and-device-risk-as-money);
 5. [how all of this is tested together](#5-proof-under-chaos);
-6. [what this project does not do](#6-honest-limits).
+6. [what this project does not do](#6-limits).
 
 Every claim has a scenario you can run against the app, with the numbers it prints: see
 [Run it yourself](#run-it-yourself).
@@ -421,7 +421,7 @@ scenario runs on its own; amounts and counts do not.
 
 ---
 
-## 6. Honest limits
+## 6. Limits
 
 - **Everything outside this application is simulated.** The provider, the bank and (for the load and risk
   numbers) the customers are simulators in this repository. Their behavior is deliberately realistic, but no real

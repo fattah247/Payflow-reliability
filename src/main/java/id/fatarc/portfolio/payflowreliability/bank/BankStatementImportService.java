@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *       books the same way; coverage (which days are complete) only advances over consecutive statements.</li>
  *   <li><b>the bank's own arithmetic</b>: each statement must add up (the parser checks), its opening balance must
  *       be its predecessor's closing balance, and it must not repeat entries already imported. Either problem
- *       opens a STATEMENT_CONFLICT break for treasury: the books are protected, the bank has to explain.</li>
+ *       opens a STATEMENT_CONFLICT break for treasury; repeated entries are not booked again.</li>
  * </ul>
  * Every new line is booked exactly once by {@link PayoutMatcher}: to a payout, back to the provider, or to
  * suspense with a break. Imports of one account are serialized by its cursor row.

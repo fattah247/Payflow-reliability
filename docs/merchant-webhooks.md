@@ -171,6 +171,11 @@ commits a moment late can appear just behind a reader who already moved on. Dedu
 
 Events written while you had no endpoint, or after you switched it off, are `SKIPPED`: never sent, always listed.
 
+On our side, operators also see every attempt, not only the last one: `GET /api/webhook-attempts` (by `eventId`,
+`paymentIntentId`, `merchantId`, `succeeded` or `from`) lists when each attempt was made, the status code or error,
+how long it took, and the event's status after it. Only the scheme, host and port of your URL are kept there, so a
+token in its path or query never shows up in our tools.
+
 ## 7. Try it locally
 
 The application includes a simulated shop at `/merchant-sim/v1/shops/{shop}` that does everything above: verifies

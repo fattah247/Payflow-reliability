@@ -51,9 +51,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Long random sequences of everything that goes wrong in payments, run against the real application (real
- * transactions, the provider and bank simulators over real HTTP), followed by one question: do the money rules
- * still hold? jqwik generates the sequences, and when one breaks a rule it shrinks it to the shortest sequence
- * that still does, and prints the seed to replay it.
+ * transactions, the provider and bank simulators over real HTTP), each followed by a check of every money rule.
+ * When a sequence breaks a rule, jqwik shrinks it to the shortest one that still does and prints the seed to replay it.
  *
  * <p>The alphabet: payment creation with retries under one key, customers paying with duplicated, lost and
  * reordered webhooks, status sweeps, partial refunds with provider outages, commit-then-timeout and refusals,
@@ -85,7 +84,7 @@ class MoneyInvariantPropertyTest extends IntegrationTest {
     private boolean slowed;
     private final List<Integer> deferredReissues = new ArrayList<>();
 
-    // ---- the alphabet -----------------------------------------------------------------------------
+    // The alphabet
 
     sealed interface Action permits Create, RiskyCreate, Pay, Deliver, Sweep, Refund, RunOutbox, Settle, Chargeback,
             BankFault, CloseDays, ImportStatements, Reimport, Reissue, ProviderReport, ThreeWay, AssignUnmatched, Slow,
@@ -244,7 +243,7 @@ class MoneyInvariantPropertyTest extends IntegrationTest {
         Statistics.label("the provider was slow").coverage(coverage -> coverage.check(true).count(count -> count >= 10));
     }
 
-    // ---- what each action does --------------------------------------------------------------------
+    // What each action does
 
     private void apply(Action action) {
         try {

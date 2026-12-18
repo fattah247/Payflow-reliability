@@ -108,7 +108,7 @@ The lesson I took: "the provider might have acted" has to be written down before
 ## "Idempotency checks are table stakes. Where is settlement certainty?"
 
 Agreed: a check only helps if the keys are right, and a payment is not settled because the provider says so. The
-answer is in [Settlement certainty](settlement-certainty.md). In short, each stage of the money has its own
+answer is in [Settlement certainty](settlement-certainty.md). Each stage of the money has its own
 evidence (an authenticated event, a capture journal, the provider's payout answer and report, a matched bank
 statement line), and the system never treats an earlier stage as a later one. A payout is in transit until a bank
 credit with its reference, the right amount and a value date inside the window arrives; only then does it land,
@@ -199,7 +199,7 @@ once is impossible over HTTP to a server we do not control (it can process a del
 each event carries an id to deduplicate and a per-payment sequence to put retries back in order; the guide shows the
 shop's side, and the simulated shop in the demo does it. The events list is the record: a shop that was down catches up
 from it. Because the shop chooses the URL our servers call, the URL is checked against our own network before every
-delivery (SSRF), and redirects are never followed. The honest gap is DNS rebinding between the check and the connect;
+delivery (SSRF), and redirects are never followed. The remaining gap is DNS rebinding between the check and the connect;
 an egress proxy closes it. ([ADR 030](adr/030-merchant-notifications.md))
 
 ## What would you add for production?

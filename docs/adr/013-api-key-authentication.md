@@ -16,7 +16,7 @@ Every endpoint was open, the merchant id was taken from the request body, and re
 
 ## Alternatives considered
 
-- OAuth2 / JWT with an identity provider: the right choice behind a real gateway, but adds infrastructure a local project cannot run honestly. The `Caller` abstraction is what the rest of the code depends on, so swapping the authentication filter does not touch business logic.
+- OAuth2 / JWT with an identity provider: the right choice behind a real gateway, but adds infrastructure this project cannot run locally. The `Caller` abstraction is what the rest of the code depends on, so swapping the authentication filter does not touch business logic.
 - mTLS for merchants: strong, but heavy for a local demo.
 
 ## Consequences

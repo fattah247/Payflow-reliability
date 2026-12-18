@@ -53,8 +53,7 @@ import java.util.stream.Collectors;
 /**
  * Everything that is waiting for a person, in one queue, most urgent first: unresolved review cases, proposals waiting
  * for a second operator, and open reconciliation breaks. Each item says who should act, what money is involved, by
- * when, what to do next, and the exact calls that do it, so an operator moves from "something needs attention" to
- * "resolved" without assembling the picture from several endpoints.
+ * when, what to do next, and the exact calls that do it.
  *
  * <p>Due times are stored on each case and break and follow the alerts that would page or ticket if the item waited
  * longer: a review case within 4 hours ({@code PayflowReviewQueueAging}), a provider call with an unknown outcome
@@ -211,7 +210,7 @@ public class WorklistService {
         return high != 0 ? high : Long.compareUnsigned(a.getLeastSignificantBits(), b.getLeastSignificantBits());
     }
 
-    // ---- review cases and proposals ---------------------------------------------------------------
+    // Review cases and proposals
 
     private Item reviewItem(ReviewCaseView reviewCase, PaymentIntent payment, Instant now) {
         String path = "/api/review-cases/" + reviewCase.id();
@@ -253,7 +252,7 @@ public class WorklistService {
                 reviewCase.details(), nextStep, null, reviewCase.paymentIntentId(), null, actions, evidence);
     }
 
-    // ---- reconciliation breaks --------------------------------------------------------------------
+    // Reconciliation breaks
 
     private Item breakItem(BreakView open, List<SettlementBatch> landable, Instant now) {
         String path = "/api/reconciliation/breaks/" + open.id();

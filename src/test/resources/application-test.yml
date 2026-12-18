@@ -17,6 +17,9 @@ payflow:
         key-sha256: 451b6c30e1bcb5d502c32785490acaf14eab8497bec087909f795a1569774126
       - name: ops-budi
         key-sha256: 402fdb729fcefc9d789331f534b5788589523fc37f1bb538826eefa1becf7035
+    agents:
+      - name: ops-agent
+        key-sha256: 4c812bd4a795806c85f3e141b86311eb5c9ef2ccb549eec498783239e8d925a8
   provider:
     base-url:
     api-key: sim_test_provider_key
