@@ -44,8 +44,8 @@ class AgentAccessTest extends IntegrationTest {
             "/api/settlements/batches", "/api/settlements/batches/{batchId}/items", "/api/settlements/backlog",
             "/api/operations/worklist", "/api/operations/money-at-risk", "/api/operations/invariants", "/api/operations/summary");
 
-    /** Calls the agent may make that are not reads (none yet). */
-    static final Set<String> AGENT_WRITES = Set.of();
+    /** The only call the agent makes that is not a read: a reversal proposal, which moves no money. */
+    static final Set<String> AGENT_WRITES = Set.of("/api/payment-intents/{paymentIntentId}/reversal-requests");
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")

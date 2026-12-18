@@ -20,7 +20,7 @@ import java.util.List;
 /**
  * Stateless API-key authentication. Merchants may only create and read their own payments and
  * refunds, and manage their own webhook endpoint and events; everything operational needs an operator. An external
- * agent reads the listed investigation views and nothing else (ADR 031). The
+ * agent reads the listed investigation views and may propose a reversal, nothing else (ADR 031). The
  * provider webhook and the provider and bank simulators authenticate themselves (HMAC signature, simulator keys),
  * so they bypass API keys; the local merchant simulator stands in for shops' public webhook receivers.
  */
@@ -85,6 +85,8 @@ public class SecurityConfig implements WebMvcConfigurer {
                         .requestMatchers(HttpMethod.GET, "/api/events", "/api/events/*").hasAnyRole(MERCHANT, OPERATOR, AGENT)
                         .requestMatchers(HttpMethod.POST, "/api/events/*/redeliver").hasAnyRole(MERCHANT, OPERATOR)
                         .requestMatchers(HttpMethod.GET, AGENT_READS).hasAnyRole(OPERATOR, AGENT)
+                        // The agent's one write: a reversal proposal (maker only). Approving stays with operators.
+                        .requestMatchers(HttpMethod.POST, "/api/payment-intents/*/reversal-requests").hasAnyRole(OPERATOR, AGENT)
                         .anyRequest().hasRole(OPERATOR));
         return http.build();
     }
