@@ -25,6 +25,10 @@ public record Caller(String name, Role role, String merchantId) {
         return new Caller("operator:" + operatorName, Role.OPERATOR, null);
     }
 
+    public static Caller agent(String agentName) {
+        return new Caller("agent:" + agentName, Role.AGENT, null);
+    }
+
     public static Caller system(String jobName) {
         return new Caller("system:" + jobName, Role.SYSTEM, null);
     }
@@ -35,6 +39,10 @@ public record Caller(String name, Role role, String merchantId) {
 
     public boolean isOperator() {
         return role == Role.OPERATOR;
+    }
+
+    public boolean isAgent() {
+        return role == Role.AGENT;
     }
 
     /** Operators and internal jobs see every merchant; a merchant sees only itself. */

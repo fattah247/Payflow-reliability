@@ -63,6 +63,11 @@ payflow:
         key-sha256: ${PAYFLOW_OPERATOR_ANA_KEY_SHA256:14b94d5ffd0accf82a7426adb64b93ac943f850816a0358c8407f3521e9c55f7}
       - name: ops-budi
         key-sha256: ${PAYFLOW_OPERATOR_BUDI_KEY_SHA256:ca07262ffd60bdc03424272ee13be4ed59d8614c454b4e74716459d4c175d90d}
+    # External agents (ADR 031): read the investigation views and propose reversals; they never approve. The local key
+    # pf_a_local_ops-agent is for the demo and payflow-ops-agent only; replace it in any real deployment.
+    agents:
+      - name: ops-agent
+        key-sha256: ${PAYFLOW_AGENT_OPS_KEY_SHA256:1ef73ff963ccba053a4ce58d093f90665e3b05c98ae1834886dbd056332f7f18}
   provider:
     # Empty base URL means the provider simulator served by this application.
     base-url: ${PAYFLOW_PROVIDER_BASE_URL:}
