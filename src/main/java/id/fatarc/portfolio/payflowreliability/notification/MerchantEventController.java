@@ -28,13 +28,15 @@ public class MerchantEventController {
     private final WebhookEndpointService endpointService;
     private final MerchantEventService eventService;
     private final MerchantWebhookDispatcher dispatcher;
+    private final WebhookAttemptService attemptService;
     private final Clock clock;
 
     public MerchantEventController(WebhookEndpointService endpointService, MerchantEventService eventService,
-                                   MerchantWebhookDispatcher dispatcher, Clock clock) {
+                                   MerchantWebhookDispatcher dispatcher, WebhookAttemptService attemptService, Clock clock) {
         this.endpointService = endpointService;
         this.eventService = eventService;
         this.dispatcher = dispatcher;
+        this.attemptService = attemptService;
         this.clock = clock;
     }
 
@@ -115,6 +117,22 @@ public class MerchantEventController {
     @PostMapping("/api/events/{eventId}/redeliver")
     public EventView redeliver(@PathVariable UUID eventId, Caller caller) {
         return EventView.of(eventService.redeliver(eventId, caller));
+    }
+
+    /**
+     * Every delivery attempt (operators): where it went (scheme, host and port only), the status code or error, how long
+     * it took, and the event's status after it. Oldest first when filtered, newest first otherwise, a page at a time.
+     */
+    @GetMapping("/api/webhook-attempts")
+    public ResponseEntity<List<MerchantWebhookAttempt>> attempts(@RequestParam(required = false) UUID eventId,
+                                                                 @RequestParam(required = false) UUID paymentIntentId,
+                                                                 @RequestParam(required = false) String merchantId,
+                                                                 @RequestParam(required = false) Boolean succeeded,
+                                                                 @RequestParam(required = false) Instant from,
+                                                                 @RequestParam(required = false) Integer limit,
+                                                                 @RequestParam(required = false) String after) {
+        return PageResponses.of(attemptService.page(eventId, paymentIntentId, merchantId, succeeded, from,
+                PageCursor.decode(after), limit));
     }
 
     /** Runs the sender once now (it also runs on a schedule). */

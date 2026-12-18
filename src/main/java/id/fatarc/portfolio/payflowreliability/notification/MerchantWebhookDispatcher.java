@@ -39,6 +39,7 @@ public class MerchantWebhookDispatcher {
     private static final Logger log = LoggerFactory.getLogger(MerchantWebhookDispatcher.class);
 
     private final MerchantEventRepository events;
+    private final MerchantWebhookAttemptRepository attempts;
     private final WebhookEndpointRepository endpoints;
     private final DestinationGuard guard;
     private final MerchantWebhookProperties properties;
@@ -47,10 +48,12 @@ public class MerchantWebhookDispatcher {
     private final TransactionTemplate transactions;
     private final HttpClient http;
 
-    public MerchantWebhookDispatcher(MerchantEventRepository events, WebhookEndpointRepository endpoints, DestinationGuard guard,
+    public MerchantWebhookDispatcher(MerchantEventRepository events, MerchantWebhookAttemptRepository attempts,
+                                     WebhookEndpointRepository endpoints, DestinationGuard guard,
                                      MerchantWebhookProperties properties, MeterRegistry registry, Clock clock,
                                      PlatformTransactionManager transactionManager) {
         this.events = events;
+        this.attempts = attempts;
         this.endpoints = endpoints;
         this.guard = guard;
         this.properties = properties;
@@ -85,7 +88,7 @@ public class MerchantWebhookDispatcher {
             }
             attempted++;
             Outcome outcome = send(attempt);
-            MerchantEvent.Status result = transactions.execute(status -> apply(id, outcome));
+            MerchantEvent.Status result = transactions.execute(status -> apply(id, attempt.url(), outcome));
             if (result == MerchantEvent.Status.DELIVERED) {
                 delivered++;
             } else if (result == MerchantEvent.Status.FAILED) {
@@ -113,11 +116,12 @@ public class MerchantWebhookDispatcher {
     }
 
     private Outcome send(Attempt attempt) {
+        long started = System.nanoTime();
         URI uri;
         try {
             uri = guard.check(attempt.url());
         } catch (BusinessException ex) {
-            return new Outcome(null, ex.getMessage());
+            return new Outcome(null, ex.getMessage(), elapsedMillis(started));
         }
         byte[] body = attempt.payload().getBytes(StandardCharsets.UTF_8);
         long timestamp = clock.instant().getEpochSecond();
@@ -135,21 +139,30 @@ public class MerchantWebhookDispatcher {
         try {
             HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());
             int status = response.statusCode();
-            return new Outcome(status, status >= 200 && status < 300 ? null : "The endpoint answered HTTP " + status + ".");
+            return new Outcome(status, status >= 200 && status < 300 ? null : "The endpoint answered HTTP " + status + ".",
+                    elapsedMillis(started));
         } catch (HttpTimeoutException ex) {
-            return new Outcome(null, "No answer within " + properties.readTimeout().toMillis() + " ms.");
+            return new Outcome(null, "No answer within " + properties.readTimeout().toMillis() + " ms.", elapsedMillis(started));
         } catch (IOException ex) {
             return new Outcome(null, "Could not deliver: " + ex.getClass().getSimpleName()
-                    + (ex.getMessage() == null ? "" : " " + ex.getMessage()));
+                    + (ex.getMessage() == null ? "" : " " + ex.getMessage()), elapsedMillis(started));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            return new Outcome(null, "Interrupted while delivering.");
+            return new Outcome(null, "Interrupted while delivering.", elapsedMillis(started));
         }
     }
 
-    private MerchantEvent.Status apply(UUID id, Outcome outcome) {
+    private static long elapsedMillis(long startedNanos) {
+        return Duration.ofNanos(System.nanoTime() - startedNanos).toMillis();
+    }
+
+    /** Writes the outcome on the event and appends the attempt to its history, in one transaction. */
+    private MerchantEvent.Status apply(UUID id, String url, Outcome outcome) {
         MerchantEvent event = events.findForUpdate(id).orElseThrow();
         if (event.getStatus() != MerchantEvent.Status.PENDING) {
+            // Another sender finished it after our lease ran out; the attempt still happened, so it is still history.
+            attempts.save(new MerchantWebhookAttempt(event, event.getAttempts(), url, outcome.status(), outcome.error(),
+                    outcome.durationMillis(), clock.instant()));
             return event.getStatus();
         }
         Instant now = clock.instant();
@@ -166,6 +179,8 @@ public class MerchantWebhookDispatcher {
             event.retry(status, outcome.error(), now.plus(backoff(event.getAttempts() + 1)));
             count("retrying");
         }
+        attempts.save(new MerchantWebhookAttempt(event, event.getAttempts(), url, status, outcome.error(),
+                outcome.durationMillis(), now));
         return event.getStatus();
     }
 
@@ -185,6 +200,6 @@ public class MerchantWebhookDispatcher {
         static final Attempt SKIPPED = new Attempt(true, null, null, null, null, List.of());
     }
 
-    private record Outcome(Integer status, String error) {
+    private record Outcome(Integer status, String error, long durationMillis) {
     }
 }

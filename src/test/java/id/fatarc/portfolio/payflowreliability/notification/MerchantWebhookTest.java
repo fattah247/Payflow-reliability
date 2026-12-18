@@ -190,6 +190,47 @@ class MerchantWebhookTest extends IntegrationTest {
     }
 
     @Test
+    void shouldKeepEveryAttemptsAnswerForOperatorsWithoutTheShopsFullUrl() throws Exception {
+        JsonNode endpoint = body(mockMvc.perform(json(as(merchantAKey, put("/api/webhook-endpoint")),
+                        "{\"url\":\"" + shopUrl() + "?token=shop-private-token\"}"))
+                .andExpect(status().isCreated()));
+        merchantSimulator.setSecret(SHOP, endpoint.path("secret").asText());
+        PaymentIntent intent = createIntent("WH-HISTORY", "1000");
+        UUID eventId = eventsOf(intent).getFirst().getId();
+        merchantSimulator.inject(SHOP, 2, 500, 0, 0);
+
+        merchantWebhookDispatcher.runOnce();
+        runLater();
+        assertThat(runLater().delivered()).isEqualTo(1);
+
+        String history = mockMvc.perform(as(OPS_ANA_KEY, get("/api/webhook-attempts").param("eventId", eventId.toString())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[*].attemptNumber").value(org.hamcrest.Matchers.contains(1, 2, 3)))
+                .andExpect(jsonPath("$[*].statusCode").value(org.hamcrest.Matchers.contains(500, 500, 200)))
+                .andExpect(jsonPath("$[*].succeeded").value(org.hamcrest.Matchers.contains(false, false, true)))
+                .andExpect(jsonPath("$[*].eventStatus").value(org.hamcrest.Matchers.contains("PENDING", "PENDING", "DELIVERED")))
+                .andExpect(jsonPath("$[0].error").value("The endpoint answered HTTP 500."))
+                .andExpect(jsonPath("$[0].paymentIntentId").value(intent.getId().toString()))
+                .andExpect(jsonPath("$[0].destination").value(localServer.baseUrl()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(history).as("the path and query can carry a shop's token").doesNotContain("shop-private-token", "/merchant-sim");
+
+        mockMvc.perform(as(OPS_ANA_KEY, get("/api/webhook-attempts").param("merchantId", MERCHANT_A)
+                        .param("succeeded", "false").param("limit", "1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].statusCode").value(500))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().exists("X-Next-After"));
+        mockMvc.perform(as(OPS_ANA_KEY, get("/api/webhook-attempts").param("succeeded", "maybe")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mockMvc.perform(as(merchantAKey, get("/api/webhook-attempts")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
     void shouldKeepVerifyingThroughASecretRotation() throws Exception {
         String original = registerShop();
 
