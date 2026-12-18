@@ -120,10 +120,18 @@ public class OutboxService {
         return repository.findById(commandId).orElseThrow(() -> notFound(commandId));
     }
 
+    /** Newest first; oldest first when filtered by status or payment, so a queue or one payment's calls read in order. */
     @Transactional(readOnly = true)
-    public PageSlice<OutboxCommand> list(CommandStatus status, PageCursor after, Integer limit) {
-        Specification<OutboxCommand> filter = status == null ? Keyset.all() : (root, query, cb) -> cb.equal(root.get("status"), status);
-        return Keyset.page(repository, filter, "createdAt", status != null, after, limit,
+    public PageSlice<OutboxCommand> list(CommandStatus status, UUID paymentIntentId, PageCursor after, Integer limit) {
+        Specification<OutboxCommand> filter = Keyset.all();
+        if (status != null) {
+            filter = filter.and((root, query, cb) -> cb.equal(root.get("status"), status));
+        }
+        if (paymentIntentId != null) {
+            filter = filter.and((root, query, cb) -> cb.equal(root.get("paymentIntentId"), paymentIntentId));
+        }
+        boolean filtered = status != null || paymentIntentId != null;
+        return Keyset.page(repository, filter, "createdAt", filtered, after, limit,
                 command -> new PageCursor(command.getCreatedAt(), command.getId()));
     }
 

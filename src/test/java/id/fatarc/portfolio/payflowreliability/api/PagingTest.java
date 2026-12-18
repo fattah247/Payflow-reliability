@@ -106,6 +106,29 @@ class PagingTest extends IntegrationTest {
     }
 
     @Test
+    void shouldWalkOnePaymentsProviderCallsOldestFirst() throws Exception {
+        PaymentIntent intent = paidIntent("ORDER-PAGE-O", "90000");
+        PaymentIntent other = paidIntent("ORDER-PAGE-O2", "90000");
+        List<String> expected = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            requestRefund(intent, "10000", "page-outbox-" + i);
+            requestRefund(other, "10000", "page-outbox-other-" + i);
+            clock.advance(java.time.Duration.ofSeconds(1));
+        }
+        outboxCommandRepository.findByPaymentIntentIdOrderByCreatedAtAsc(intent.getId())
+                .forEach(command -> expected.add(command.getId().toString()));
+
+        assertThat(expected).hasSize(3);
+        assertThat(walk(OPS_ANA_KEY, () -> get("/api/outbox").param("paymentIntentId", intent.getId().toString()).param("limit", "2"), "id"))
+                .containsExactlyElementsOf(expected);
+        assertThat(walk(OPS_ANA_KEY, () -> get("/api/outbox").param("paymentIntentId", intent.getId().toString())
+                .param("status", "SUCCEEDED"), "id")).isEmpty();
+        mockMvc.perform(as(OPS_ANA_KEY, get("/api/outbox").param("paymentIntentId", "not-a-uuid")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
     void shouldRefuseACursorItDidNotIssue() throws Exception {
         mockMvc.perform(as(OPS_ANA_KEY, get("/api/review-cases").param("after", "not-a-cursor")))
                 .andExpect(status().isBadRequest())

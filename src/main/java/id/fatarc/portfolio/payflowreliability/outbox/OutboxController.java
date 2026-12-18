@@ -21,12 +21,16 @@ public class OutboxController {
         this.outboxWorker = outboxWorker;
     }
 
-    /** Newest first, or oldest first within one status, a page at a time ({@code limit}, {@code after}). */
+    /**
+     * Newest first, or oldest first within one status and/or one payment ({@code paymentIntentId}), a page at a time
+     * ({@code limit}, {@code after}).
+     */
     @GetMapping
     public ResponseEntity<List<OutboxCommand>> list(@RequestParam(required = false) CommandStatus status,
+                                                    @RequestParam(required = false) UUID paymentIntentId,
                                                     @RequestParam(required = false) Integer limit,
                                                     @RequestParam(required = false) String after) {
-        return PageResponses.of(outboxService.list(status, PageCursor.decode(after), limit));
+        return PageResponses.of(outboxService.list(status, paymentIntentId, PageCursor.decode(after), limit));
     }
 
     @GetMapping("/{commandId}")
